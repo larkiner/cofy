@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { ActualizarClienteRequest, ClientePerfil } from '../domain/cliente/cliente.model';
+import { ActualizarClienteRequest, ClientePerfil, PuntosCliente } from '../domain/cliente/cliente.model';
 import { ClienteRepository } from '../domain/cliente/cliente.repository';
 
 /** Perfil del cliente autenticado: lectura y actualización de sus datos. */
@@ -14,5 +14,9 @@ export class ClienteService {
 
   actualizar(datos: ActualizarClienteRequest): Observable<ClientePerfil> {
     return this.repo.actualizar(datos);
+  }
+
+  misPuntos(): Observable<PuntosCliente> {
+    return this.repo.misPuntos();
   }
 }

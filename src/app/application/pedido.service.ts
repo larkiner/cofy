@@ -1,9 +1,19 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { CrearPedidoRequest, PedidoCliente, PedidoCreado, StripePaymentIntent } from '../domain/pedidos/pedido.model';
+import {
+  CrearPedidoInvitadoRequest,
+  CrearPedidoRequest,
+  PedidoCliente,
+  PedidoCreado,
+  PedidoInvitadoCreado,
+  StripePaymentIntent,
+} from '../domain/pedidos/pedido.model';
 import { PedidoRepository } from '../domain/pedidos/pedido.repository';
 
-/** Pedidos del cliente autenticado (el JWT lo agrega el interceptor). */
+/**
+ * Pedidos del cliente autenticado (el JWT lo agrega el interceptor) y de invitado (compra sin
+ * registro, con el token que devuelve `crearInvitado`). Solo los primeros suman puntos.
+ */
 @Injectable({ providedIn: 'root' })
 export class PedidoService {
   private readonly repo = inject(PedidoRepository);
@@ -27,5 +37,25 @@ export class PedidoService {
 
   misPedidos(): Observable<PedidoCliente[]> {
     return this.repo.misPedidos();
+  }
+
+  crearInvitado(request: CrearPedidoInvitadoRequest): Observable<PedidoInvitadoCreado> {
+    return this.repo.crearInvitado(request);
+  }
+
+  pagarInvitado(pedidoId: number, token: string, metodo: string): Observable<void> {
+    return this.repo.pagarInvitado(pedidoId, token, metodo);
+  }
+
+  confirmarPagoInvitado(pedidoId: number, token: string): Observable<PedidoCliente> {
+    return this.repo.confirmarPagoInvitado(pedidoId, token);
+  }
+
+  iniciarPagoStripeInvitado(pedidoId: number, token: string): Observable<StripePaymentIntent> {
+    return this.repo.iniciarPagoStripeInvitado(pedidoId, token);
+  }
+
+  pedidoInvitado(pedidoId: number, token: string): Observable<PedidoCliente> {
+    return this.repo.pedidoInvitado(pedidoId, token);
   }
 }

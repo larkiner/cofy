@@ -24,8 +24,8 @@ import { modoDePedido, TarjetaPedido } from '../../shared/ui/tarjeta-pedido/tarj
 const PEDIDOS_RECIENTES = 3;
 
 /**
- * Vista «Mi cuenta»: datos del cliente autenticado con edición de nombre y teléfono, y sus tres
- * pedidos más recientes. Combina ClienteService (perfil) y PedidoService (el API devuelve los
+ * Vista «Mi cuenta»: datos del cliente autenticado y su saldo de puntos, con edición de nombre y
+ * teléfono, y sus tres pedidos más recientes. Combina ClienteService (perfil) y PedidoService (el API devuelve los
  * pedidos del más nuevo al más antiguo).
  */
 @Component({
@@ -42,6 +42,8 @@ export class Perfil {
   protected readonly perfil = signal<ClientePerfil | null>(null);
   protected readonly cargandoPerfil = signal(true);
   protected readonly errorPerfil = signal<string | null>(null);
+  /** Saldo de puntos (null mientras carga o si no se pudo leer). */
+  protected readonly puntos = signal<number | null>(null);
 
   // Pedidos recientes
   protected readonly pedidos = signal<PedidoCliente[]>([]);
@@ -70,6 +72,12 @@ export class Perfil {
         this.errorPerfil.set('No se pudo cargar tu perfil.');
         this.cargandoPerfil.set(false);
       },
+    });
+
+    // Los puntos son un dato aparte: si fallan, el perfil se sigue mostrando con «—».
+    this.clienteService.misPuntos().subscribe({
+      next: ({ puntos }) => this.puntos.set(puntos),
+      error: () => this.puntos.set(null),
     });
 
     this.pedidoService.misPedidos().subscribe({

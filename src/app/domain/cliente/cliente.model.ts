@@ -10,6 +10,11 @@ export interface ClientePerfil {
   estado: string;
 }
 
+/** Saldo de puntos: se ganan comprando con la sesión iniciada. */
+export interface PuntosCliente {
+  puntos: number;
+}
+
 /** Campos que el cliente puede modificar de su propio perfil. */
 export interface ActualizarClienteRequest {
   nombre: string;
