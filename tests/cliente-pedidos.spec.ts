@@ -97,6 +97,7 @@ async function iniciarSesionSimulada(page: Page): Promise<Api> {
       return json(200, respuesta === 'vacio' ? [] : PEDIDOS);
     }
     if (peticion.method() === 'GET' && ruta === '/clientes/me') return json(200, PERFIL);
+    if (peticion.method() === 'GET' && ruta === '/clientes/me/puntos') return json(200, { puntos: 42 });
     if (peticion.method() === 'PUT' && ruta === '/clientes/me') {
       return json(200, { ...PERFIL, ...JSON.parse(peticion.postData() ?? '{}') });
     }
@@ -229,6 +230,9 @@ test.describe('mi cuenta (perfil)', () => {
     await expect(contenido(page)).not.toContainText(/Mi Perfil|Hola de nuevo|Bienvenido/);
     await expect(contenido(page).getByText('ACTIVO')).toHaveCount(0);
     await expect(contenido(page).getByText('Valentina Restrepo')).toBeVisible();
+    await expect(contenido(page).getByRole('region', { name: 'Datos personales' })).toContainText(
+      /Puntos\s*42/,
+    );
 
     const recientes = contenido(page).getByRole('region', { name: 'Pedidos recientes' });
     await expect(recientes.locator('app-tarjeta-pedido')).toHaveCount(3);
