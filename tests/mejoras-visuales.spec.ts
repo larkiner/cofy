@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { TOKEN_DE_PRUEBA } from './token';
 
 /**
  * Mejoras visuales: header, carta con barra lateral y "Sucursales".
@@ -129,6 +130,7 @@ test.describe('header', () => {
 
   test('"Saltar al contenido" es lo primero que enfoca Tab y lleva el foco a <main>', async ({
     page,
+    browserName,
   }) => {
     await page.goto('/menu');
 
@@ -136,7 +138,10 @@ test.describe('header', () => {
     // Oculto fuera de pantalla mientras no tiene el foco.
     expect((await salto.boundingBox())!.x).toBeLessThan(0);
 
-    await page.keyboard.press('Tab');
+    // WebKit, como Safari, puede saltarse los enlaces al tabular (depende de una
+    // preferencia del sistema): allí se enfoca el enlace directamente.
+    if (browserName === 'webkit') await salto.focus();
+    else await page.keyboard.press('Tab');
     await expect(salto).toBeFocused();
     expect((await salto.boundingBox())!.x).toBeGreaterThanOrEqual(0);
 
@@ -571,11 +576,11 @@ test.describe('móvil (390x844)', () => {
   test('con sesión de cliente, "Mi cuenta" y "Cerrar sesión" miden 44 px y el rol sale legible', async ({
     page,
   }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem('cafeteria_token', 'token-de-prueba');
+    await page.addInitScript((token) => {
+      localStorage.setItem('cafeteria_token', token);
       localStorage.setItem('cafeteria_email', 'ana@correo.com');
       localStorage.setItem('cafeteria_rol', 'CLIENTE');
-    });
+    }, TOKEN_DE_PRUEBA);
     await page.goto('/');
     await page.getByRole('button', { name: 'Menú' }).click();
 

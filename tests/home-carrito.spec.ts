@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { TOKEN_DE_PRUEBA } from './token';
 
 /**
  * Home y carrito modernizados. La API se simula (`/api/menu` y `/api/sucursales`),
@@ -12,7 +13,14 @@ const MENU = [
   { productoId: 1, nombre: 'Americano', precio: 5000 },
   { productoId: 2, nombre: 'Latte', precio: 8000 },
   { productoId: 3, nombre: 'Cappuccino', precio: 7500 },
-].map((p) => ({ ...p, descripcion: 'x', imagenUrl: null, categoriaId: 1, categoria: 'Bebidas', destacado: true }));
+].map((p) => ({
+  ...p,
+  descripcion: 'x',
+  imagenUrl: null,
+  categoriaId: 1,
+  categoria: 'Bebidas',
+  destacado: true,
+}));
 
 async function simularApi(page: Page) {
   const cors = {
@@ -28,8 +36,20 @@ async function simularApi(page: Page) {
     }
     const cuerpo = /\/api\/menu/.test(peticion.url())
       ? MENU
-      : [{ id: 1, nombre: 'Cafetería Centro', direccion: 'Calle 10 # 5-23', telefono: '6012345678' }];
-    await route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(cuerpo) });
+      : [
+          {
+            id: 1,
+            nombre: 'Cafetería Centro',
+            direccion: 'Calle 10 # 5-23',
+            telefono: '6012345678',
+          },
+        ];
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: cors,
+      body: JSON.stringify(cuerpo),
+    });
   });
 }
 
@@ -37,7 +57,9 @@ test.beforeEach(async ({ page }) => {
   await simularApi(page);
 });
 
-test('el hero tiene un solo enlace, "Ver la carta", y las recomendaciones traen "Agregar"', async ({ page }) => {
+test('el hero tiene un solo enlace, "Ver la carta", y las recomendaciones traen "Agregar"', async ({
+  page,
+}) => {
   await page.goto('/');
   const enlaces = page.locator('.hero').getByRole('link');
   await expect(enlaces).toHaveCount(1);
@@ -46,20 +68,23 @@ test('el hero tiene un solo enlace, "Ver la carta", y las recomendaciones traen 
   await expect(page.getByRole('button', { name: 'Agregar Americano al carrito' })).toBeVisible();
 });
 
-test('el hero explica la oferta y el inicio no usa etiquetas sobre los títulos', async ({ page }) => {
+test('el hero explica la oferta y el inicio no usa etiquetas sobre los títulos', async ({
+  page,
+}) => {
   await page.goto('/');
   await expect(
-    page.locator('.hero').getByText('Pide desde el celular y retira con tu código en la sucursal que elijas.'),
+    page
+      .locator('.hero')
+      .getByText('Pide desde el celular y retira con tu código en la sucursal que elijas.'),
   ).toBeVisible();
   await expect(page.getByText(/tueste artesanal/i)).toHaveCount(0);
   await expect(page.getByText(/lo más pedido|nuestra historia|programa rewards/i)).toHaveCount(0);
   await expect(page.locator('app-inicio .eyebrow')).toHaveCount(0);
   await expect(page.locator('app-inicio .reveal')).toHaveCount(0);
   // La banda de comunidad usa el vocabulario unificado.
-  await expect(page.locator('.comunidad').getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute(
-    'href',
-    '/registro',
-  );
+  await expect(
+    page.locator('.comunidad').getByRole('link', { name: 'Crear cuenta' }),
+  ).toHaveAttribute('href', '/registro');
   await expect(page.getByRole('link', { name: /Únete|Explorar el men/ })).toHaveCount(0);
 });
 
@@ -74,17 +99,19 @@ test('"Agregar" de las recomendaciones mide 44 px o más', async ({ page }) => {
 });
 
 test('con sesión iniciada la banda de comunidad no aparece', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('cafeteria_token', 'token-de-prueba');
+  await page.addInitScript((token) => {
+    localStorage.setItem('cafeteria_token', token);
     localStorage.setItem('cafeteria_email', 'valentina@ejemplo.com');
     localStorage.setItem('cafeteria_rol', 'CLIENTE');
-  });
+  }, TOKEN_DE_PRUEBA);
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Agregar Americano al carrito' })).toBeVisible();
   await expect(page.locator('.comunidad')).toHaveCount(0);
 });
 
-test('si el menú falla, las recomendaciones muestran el error con un enlace a la carta', async ({ page }) => {
+test('si el menú falla, las recomendaciones muestran el error con un enlace a la carta', async ({
+  page,
+}) => {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
   // Registrada después de la simulación normal: tiene prioridad.
   await page.route(/\/api\/menu(\?.*)?$/, (route) =>
@@ -95,7 +122,10 @@ test('si el menú falla, las recomendaciones muestran el error con un enlace a l
   await page.goto('/');
   const seccion = page.locator('#destacados');
   await expect(seccion.getByRole('alert')).toHaveText('No pudimos cargar las recomendaciones.');
-  await expect(seccion.getByRole('link', { name: 'Ver la carta' })).toHaveAttribute('href', '/menu');
+  await expect(seccion.getByRole('link', { name: 'Ver la carta' })).toHaveAttribute(
+    'href',
+    '/menu',
+  );
   await expect(seccion.getByRole('button')).toHaveCount(0);
 });
 
@@ -108,11 +138,15 @@ test.describe('inicio en móvil (390x844)', () => {
     await expect(titulo).toBeVisible();
     const caja = await titulo.boundingBox();
     expect(caja!.y).toBeLessThan(844);
-    const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    const desborda = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
     expect(desborda).toBe(false);
   });
 
-  test('las recomendaciones son una fila deslizable con scroll-snap y la siguiente asoma', async ({ page }) => {
+  test('las recomendaciones son una fila deslizable con scroll-snap y la siguiente asoma', async ({
+    page,
+  }) => {
     await page.goto('/');
     const lista = page.locator('#destacados .lista');
     await expect(lista.locator('article')).toHaveCount(3);
@@ -164,7 +198,9 @@ test('en móvil el resumen queda bajo las líneas y sin desbordar', async ({ pag
   const linea = await page.locator('.linea').boundingBox();
   const resumen = await page.locator('.resumen').boundingBox();
   expect(resumen!.y).toBeGreaterThan(linea!.y + linea!.height - 1);
-  const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  const desborda = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
   expect(desborda).toBe(false);
 });
 
@@ -246,7 +282,9 @@ test.describe('aviso al agregar', () => {
     await page.getByRole('button', { name: 'Agregar Americano al carrito' }).click();
     const caja = await page.locator('.aviso').boundingBox();
     expect(caja!.width).toBeGreaterThan(340);
-    const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    const desborda = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
     expect(desborda).toBe(false);
   });
 });

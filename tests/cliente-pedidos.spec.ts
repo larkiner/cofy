@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { TOKEN_DE_PRUEBA } from './token';
 
 /**
  * «Mis pedidos» y «Mi cuenta» (perfil) del cliente. Todo simulado: la sesión de cliente va en
@@ -57,11 +58,11 @@ interface Api {
 
 /** Sesión de cliente simulada y API 100 % simulada. */
 async function iniciarSesionSimulada(page: Page): Promise<Api> {
-  await page.addInitScript(() => {
-    localStorage.setItem('cafeteria_token', 'token-de-prueba');
+  await page.addInitScript((token) => {
+    localStorage.setItem('cafeteria_token', token);
     localStorage.setItem('cafeteria_email', 'valentina@ejemplo.com');
     localStorage.setItem('cafeteria_rol', 'CLIENTE');
-  });
+  }, TOKEN_DE_PRUEBA);
 
   const cors = {
     'access-control-allow-origin': '*',
@@ -97,7 +98,8 @@ async function iniciarSesionSimulada(page: Page): Promise<Api> {
       return json(200, respuesta === 'vacio' ? [] : PEDIDOS);
     }
     if (peticion.method() === 'GET' && ruta === '/clientes/me') return json(200, PERFIL);
-    if (peticion.method() === 'GET' && ruta === '/clientes/me/puntos') return json(200, { puntos: 42 });
+    if (peticion.method() === 'GET' && ruta === '/clientes/me/puntos')
+      return json(200, { puntos: 42 });
     if (peticion.method() === 'PUT' && ruta === '/clientes/me') {
       return json(200, { ...PERFIL, ...JSON.parse(peticion.postData() ?? '{}') });
     }

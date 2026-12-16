@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { TOKEN_DE_PRUEBA } from './token';
 
 /**
  * Carrito y checkout, ahora en páginas separadas (/carrito -> /checkout). La API se simula
@@ -14,7 +15,14 @@ const MENU = [
   { productoId: 1, nombre: 'Americano', precio: 5000 },
   { productoId: 2, nombre: 'Latte', precio: 8000 },
   { productoId: 3, nombre: 'Cappuccino', precio: 7500 },
-].map((p) => ({ ...p, descripcion: 'x', imagenUrl: null, categoriaId: 1, categoria: 'Bebidas', destacado: true }));
+].map((p) => ({
+  ...p,
+  descripcion: 'x',
+  imagenUrl: null,
+  categoriaId: 1,
+  categoria: 'Bebidas',
+  destacado: true,
+}));
 
 const SUCURSALES = [
   { id: 1, nombre: 'Cafetería Centro', direccion: 'Calle 10 # 5-23', telefono: '6012345678' },
@@ -34,7 +42,12 @@ async function simularApi(page: Page) {
       return;
     }
     const cuerpo = /\/api\/menu/.test(peticion.url()) ? MENU : SUCURSALES;
-    await route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(cuerpo) });
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: cors,
+      body: JSON.stringify(cuerpo),
+    });
   });
 }
 
@@ -51,7 +64,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('carrito', () => {
-  test('solo revisa las líneas y el total: la sucursal y el pago ya no están aquí', async ({ page }) => {
+  test('solo revisa las líneas y el total: la sucursal y el pago ya no están aquí', async ({
+    page,
+  }) => {
     await llenarCarrito(page);
 
     await expect(page.locator('.linea')).toHaveCount(2);
@@ -81,7 +96,9 @@ test.describe('carrito', () => {
     expect(caja.height).toBeGreaterThanOrEqual(44);
     await expect(page.locator('.resumen')).toHaveCSS('position', 'sticky');
     await expect(page.getByRole('button', { name: 'Quitar Latte del carrito' })).toBeVisible();
-    const quitar = (await page.getByRole('button', { name: 'Quitar Latte del carrito' }).boundingBox())!;
+    const quitar = (await page
+      .getByRole('button', { name: 'Quitar Latte del carrito' })
+      .boundingBox())!;
     expect(quitar.width).toBeCloseTo(44, 0);
     expect(quitar.height).toBeCloseTo(44, 0);
   });
@@ -98,7 +115,9 @@ test.describe('carrito', () => {
 });
 
 test.describe('checkout', () => {
-  test('pide la sucursal de retiro y el método de pago, y deja volver al carrito', async ({ page }) => {
+  test('pide la sucursal de retiro y el método de pago, y deja volver al carrito', async ({
+    page,
+  }) => {
     await llenarCarrito(page);
     await page.getByRole('link', { name: 'Continuar con el pedido' }).click();
 
@@ -116,7 +135,9 @@ test.describe('checkout', () => {
     await expect(page.locator('.linea')).toHaveCount(2);
   });
 
-  test('sin sesión invita a iniciar sesión para sumar puntos y pide nombre y correo', async ({ page }) => {
+  test('sin sesión invita a iniciar sesión para sumar puntos y pide nombre y correo', async ({
+    page,
+  }) => {
     await llenarCarrito(page);
     await page.getByRole('link', { name: 'Continuar con el pedido' }).click();
 
@@ -126,7 +147,10 @@ test.describe('checkout', () => {
     const cajaAviso = (await aviso.boundingBox())!;
     const cajaPaso = (await page.locator('.paso').first().boundingBox())!;
     expect(cajaAviso.y).toBeLessThan(cajaPaso.y);
-    await expect(page.getByRole('link', { name: 'Iniciar sesión' }).last()).toHaveAttribute('href', '/login');
+    await expect(page.getByRole('link', { name: 'Iniciar sesión' }).last()).toHaveAttribute(
+      'href',
+      '/login',
+    );
 
     // Sin datos de contacto no sale nada a la API ni se va al login.
     await expect(page.getByLabel('Nombre', { exact: true })).toBeVisible();
@@ -150,7 +174,9 @@ test.describe('checkout', () => {
     const paso = await page.locator('.paso').last().boundingBox();
     const resumen = await page.locator('.resumen').boundingBox();
     expect(resumen!.y).toBeGreaterThan(paso!.y + paso!.height - 1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
   });
 });
 
@@ -168,11 +194,11 @@ test.describe('éxito del pedido (todo simulado: no sale nada a la API)', () => 
   };
 
   test('muestra el tiquete con su código, el seguimiento y el estado legible', async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem('cafeteria_token', 'token-de-prueba');
+    await page.addInitScript((token) => {
+      localStorage.setItem('cafeteria_token', token);
       localStorage.setItem('cafeteria_email', 'cliente@ejemplo.com');
       localStorage.setItem('cafeteria_rol', 'CLIENTE');
-    });
+    }, TOKEN_DE_PRUEBA);
     const cors = {
       'access-control-allow-origin': '*',
       'access-control-allow-headers': '*',
@@ -192,12 +218,19 @@ test.describe('éxito del pedido (todo simulado: no sale nada a la API)', () => 
         : /\/pago$/.test(ruta)
           ? {}
           : { pedidoId: 10490, total: 13000, estado: 'PENDIENTE_PAGO' };
-      await route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(cuerpo) });
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: cors,
+        body: JSON.stringify(cuerpo),
+      });
     });
 
     await llenarCarrito(page);
     await page.getByRole('link', { name: 'Continuar con el pedido' }).click();
-    await expect(page.getByText('¿Tienes cuenta? Inicia sesión y suma puntos con esta compra.')).toHaveCount(0);
+    await expect(
+      page.getByText('¿Tienes cuenta? Inicia sesión y suma puntos con esta compra.'),
+    ).toHaveCount(0);
     await page.getByRole('radio', { name: 'Nequi' }).check();
     await expect(page.getByRole('radio', { name: 'Nequi' })).toBeChecked();
     await page.getByRole('button', { name: 'Pedir y pagar' }).click();
@@ -212,8 +245,14 @@ test.describe('éxito del pedido (todo simulado: no sale nada a la API)', () => 
     await expect(page.getByText(/Estado: Pagado/)).toBeVisible();
     await expect(page.getByText('PAGADO', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/^\$\s?13\.000$/)).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Ver mis pedidos' })).toHaveAttribute('href', '/mis-pedidos');
-    await expect(page.getByRole('link', { name: 'Volver a la carta' })).toHaveAttribute('href', '/menu');
+    await expect(page.getByRole('link', { name: 'Ver mis pedidos' })).toHaveAttribute(
+      'href',
+      '/mis-pedidos',
+    );
+    await expect(page.getByRole('link', { name: 'Volver a la carta' })).toHaveAttribute(
+      'href',
+      '/menu',
+    );
     expect(solicitudes).toEqual([
       'POST /api/pedidos',
       'POST /api/pedidos/10490/pago',
@@ -221,7 +260,9 @@ test.describe('éxito del pedido (todo simulado: no sale nada a la API)', () => 
     ]);
   });
 
-  test('sin sesión compra como invitado con el token del pedido y no promete puntos', async ({ page }) => {
+  test('sin sesión compra como invitado con el token del pedido y no promete puntos', async ({
+    page,
+  }) => {
     const cors = {
       'access-control-allow-origin': '*',
       'access-control-allow-headers': '*',
@@ -247,8 +288,18 @@ test.describe('éxito del pedido (todo simulado: no sale nada a la API)', () => 
         ? { ...PEDIDO_PAGADO, clienteId: null }
         : /\/pago$/.test(ruta)
           ? {}
-          : { pedidoId: 10490, total: 13000, estado: 'PENDIENTE_PAGO', tokenInvitado: 'token-invitado' };
-      await route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(cuerpo) });
+          : {
+              pedidoId: 10490,
+              total: 13000,
+              estado: 'PENDIENTE_PAGO',
+              tokenInvitado: 'token-invitado',
+            };
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: cors,
+        body: JSON.stringify(cuerpo),
+      });
     });
 
     await llenarCarrito(page);
@@ -260,10 +311,9 @@ test.describe('éxito del pedido (todo simulado: no sale nada a la API)', () => 
 
     await expect(page.getByRole('heading', { level: 1, name: /Pedido confirmado/ })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Código de retiro RET-5HN8QD2W' })).toBeVisible();
-    await expect(page.locator('#contenido').getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute(
-      'href',
-      '/registro',
-    );
+    await expect(
+      page.locator('#contenido').getByRole('link', { name: 'Crear cuenta' }),
+    ).toHaveAttribute('href', '/registro');
     await expect(page.getByRole('link', { name: 'Ver mis pedidos' })).toHaveCount(0);
     expect(cuerpoCreacion).toMatchObject({
       contacto: { nombre: 'Ana Gómez', email: 'ana@ejemplo.com', telefono: null },
