@@ -3,8 +3,8 @@ import { expect, type Page, test } from '@playwright/test';
 /**
  * Carrito y checkout, ahora en páginas separadas (/carrito -> /checkout). La API se simula
  * (`/api/menu`, `/api/sucursales`), así que no necesita backend ni toca la base de datos.
- * No toca pedidos reales: sin sesión "Pedir y pagar" manda al login; el caso de éxito simula también
- * `POST /pedidos`, el pago y la confirmación.
+ * No toca pedidos reales: los casos de éxito simulan `POST /pedidos` (con sesión) o
+ * `POST /pedidos-invitado` (sin sesión), el pago y la confirmación.
  *
  *   npx playwright test tests/carrito-checkout.spec.ts --project=chromium
  */
@@ -116,19 +116,24 @@ test.describe('checkout', () => {
     await expect(page.locator('.linea')).toHaveCount(2);
   });
 
-  test('sin sesión avisa que hay que iniciar sesión y "Pedir y pagar" lleva al login', async ({ page }) => {
+  test('sin sesión invita a iniciar sesión para sumar puntos y pide nombre y correo', async ({ page }) => {
     await llenarCarrito(page);
     await page.getByRole('link', { name: 'Continuar con el pedido' }).click();
 
-    // El aviso va arriba de los pasos, con su acción.
-    const aviso = page.getByText('Debes iniciar sesión para completar el pedido.');
+    // El aviso va arriba de los pasos, con su acción, pero ya no obliga a iniciar sesión.
+    const aviso = page.getByText('¿Tienes cuenta? Inicia sesión y suma puntos con esta compra.');
     await expect(aviso).toBeVisible();
     const cajaAviso = (await aviso.boundingBox())!;
     const cajaPaso = (await page.locator('.paso').first().boundingBox())!;
     expect(cajaAviso.y).toBeLessThan(cajaPaso.y);
     await expect(page.getByRole('link', { name: 'Iniciar sesión' }).last()).toHaveAttribute('href', '/login');
+
+    // Sin datos de contacto no sale nada a la API ni se va al login.
+    await expect(page.getByLabel('Nombre', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Correo electrónico')).toBeVisible();
     await page.getByRole('button', { name: 'Pedir y pagar' }).click();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/checkout$/);
+    await expect(page.getByRole('alert')).toBeVisible();
   });
 
   test('con el carrito vacío (o al recargar) vuelve al carrito', async ({ page }) => {
@@ -192,7 +197,7 @@ test.describe('éxito del pedido (todo simulado: no sale nada a la API)', () => 
 
     await llenarCarrito(page);
     await page.getByRole('link', { name: 'Continuar con el pedido' }).click();
-    await expect(page.getByText('Debes iniciar sesión para completar el pedido.')).toHaveCount(0);
+    await expect(page.getByText('¿Tienes cuenta? Inicia sesión y suma puntos con esta compra.')).toHaveCount(0);
     await page.getByRole('radio', { name: 'Nequi' }).check();
     await expect(page.getByRole('radio', { name: 'Nequi' })).toBeChecked();
     await page.getByRole('button', { name: 'Pedir y pagar' }).click();
@@ -213,6 +218,58 @@ test.describe('éxito del pedido (todo simulado: no sale nada a la API)', () => 
       'POST /api/pedidos',
       'POST /api/pedidos/10490/pago',
       'POST /api/pedidos/10490/pago/confirmar',
+    ]);
+  });
+
+  test('sin sesión compra como invitado con el token del pedido y no promete puntos', async ({ page }) => {
+    const cors = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': '*',
+      'access-control-allow-methods': 'GET,POST,OPTIONS',
+    };
+    const solicitudes: string[] = [];
+    let cuerpoCreacion: Record<string, unknown> | null = null;
+    const tokens: (string | undefined)[] = [];
+    await page.route(/\/api\/pedidos-invitado(\/.*)?$/, async (route) => {
+      const peticion = route.request();
+      if (peticion.method() === 'OPTIONS') {
+        await route.fulfill({ status: 204, headers: cors });
+        return;
+      }
+      const ruta = new URL(peticion.url()).pathname;
+      solicitudes.push(`${peticion.method()} ${ruta}`);
+      if (ruta === '/api/pedidos-invitado') {
+        cuerpoCreacion = peticion.postDataJSON();
+      } else {
+        tokens.push(peticion.headers()['x-pedido-token']);
+      }
+      const cuerpo = /\/pago\/confirmar$/.test(ruta)
+        ? { ...PEDIDO_PAGADO, clienteId: null }
+        : /\/pago$/.test(ruta)
+          ? {}
+          : { pedidoId: 10490, total: 13000, estado: 'PENDIENTE_PAGO', tokenInvitado: 'token-invitado' };
+      await route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(cuerpo) });
+    });
+
+    await llenarCarrito(page);
+    await page.getByRole('link', { name: 'Continuar con el pedido' }).click();
+    await page.getByLabel('Nombre', { exact: true }).fill('  Ana Gómez ');
+    await page.getByLabel('Correo electrónico').fill('ana@ejemplo.com');
+    await page.getByRole('radio', { name: 'Nequi' }).check();
+    await page.getByRole('button', { name: 'Pedir y pagar' }).click();
+
+    await expect(page.getByRole('heading', { level: 1, name: /Pedido confirmado/ })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Código de retiro RET-5HN8QD2W' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute('href', '/registro');
+    await expect(page.getByRole('link', { name: 'Ver mis pedidos' })).toHaveCount(0);
+    expect(cuerpoCreacion).toMatchObject({
+      contacto: { nombre: 'Ana Gómez', email: 'ana@ejemplo.com', telefono: null },
+    });
+    expect(tokens).toEqual(['token-invitado', 'token-invitado']);
+    expect(solicitudes).toEqual([
+      'POST /api/pedidos-invitado',
+      'POST /api/pedidos-invitado/10490/pago',
+      'POST /api/pedidos-invitado/10490/pago/confirmar',
     ]);
   });
 });

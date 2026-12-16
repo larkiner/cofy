@@ -56,6 +56,10 @@
                 <dd [class]="dd + ' cifras'">{{ p.telefono || '—' }}</dd>
               </div>
               <div [class]="dato">
+                <dt [class]="dt">Puntos</dt>
+                <dd [class]="dd + ' cifras'">{{ puntos() ?? '—' }}</dd>
+              </div>
+              <div [class]="dato">
                 <dt [class]="dt">Cliente desde</dt>
                 <dd [class]="dd">{{ p.fechaRegistro | date: 'd MMM yyyy' }}</dd>
               </div>
