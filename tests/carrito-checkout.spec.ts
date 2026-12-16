@@ -260,7 +260,10 @@ test.describe('éxito del pedido (todo simulado: no sale nada a la API)', () => 
 
     await expect(page.getByRole('heading', { level: 1, name: /Pedido confirmado/ })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Código de retiro RET-5HN8QD2W' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute('href', '/registro');
+    await expect(page.locator('#contenido').getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute(
+      'href',
+      '/registro',
+    );
     await expect(page.getByRole('link', { name: 'Ver mis pedidos' })).toHaveCount(0);
     expect(cuerpoCreacion).toMatchObject({
       contacto: { nombre: 'Ana Gómez', email: 'ana@ejemplo.com', telefono: null },
