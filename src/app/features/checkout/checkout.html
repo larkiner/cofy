@@ -32,10 +32,25 @@
         }}</strong>
         · Estado: {{ etiquetaEstado(pedido.estado) }}
       </p>
-      <div class="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-2">
-        <a class="boton" routerLink="/mis-pedidos">Ver mis pedidos</a>
-        <a class="boton fantasma" routerLink="/menu">Volver a la carta</a>
-      </div>
+      @if (fueInvitado()) {
+        <p class="text-(length:--texto-sm) text-muted">
+          Guarda este código: lo necesitas para reclamar tu pedido. Si creas una cuenta, en tus
+          próximas compras con sesión iniciada sumas puntos.
+        </p>
+        <div class="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-2">
+          <a class="boton" routerLink="/registro">Crear cuenta</a>
+          <a class="boton fantasma" routerLink="/menu">Volver a la carta</a>
+        </div>
+      } @else {
+        <p class="text-(length:--texto-sm) text-muted">
+          Esta compra suma puntos a tu cuenta. Puedes ver tu saldo en
+          <a class="font-semibold text-accent" routerLink="/perfil">Mi cuenta</a>.
+        </p>
+        <div class="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-2">
+          <a class="boton" routerLink="/mis-pedidos">Ver mis pedidos</a>
+          <a class="boton fantasma" routerLink="/menu">Volver a la carta</a>
+        </div>
+      }
     </div>
   } @else if (stripeClientSecret(); as clientSecret) {
     <h1 [class]="titulo + ' mb-6'">Finalizar pedido</h1>
@@ -54,12 +69,13 @@
     </a>
     <h1 [class]="titulo + ' mb-6'">Finalizar pedido</h1>
 
-    @if (!auth.logueado()) {
-      <!-- Aviso de sesión: arriba de los pasos, con su acción. -->
+    @if (!auth.esCliente()) {
+      <!-- Invitación a iniciar sesión (opcional): arriba de los pasos, con su acción. Sin sesión
+           también se puede comprar, como invitado, pero sin sumar puntos. -->
       <div
-        class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-sm bg-[color-mix(in_oklch,var(--color-accent)_12%,transparent)] px-4 py-3 text-(length:--texto-sm) text-text"
+        class="aviso-puntos mb-6 flex flex-wrap items-center justify-between gap-3 rounded-sm bg-[color-mix(in_oklch,var(--color-accent)_12%,transparent)] px-4 py-3 text-(length:--texto-sm) text-text"
       >
-        <p>Debes iniciar sesión para completar el pedido.</p>
+        <p>¿Tienes cuenta? Inicia sesión y suma puntos con esta compra.</p>
         <a class="boton secundario" routerLink="/login">Iniciar sesión</a>
       </div>
     }
@@ -107,8 +123,58 @@
           }
         </section>
 
+        @if (!auth.esCliente()) {
+          <section class="paso" aria-labelledby="paso-datos">
+            <h2 id="paso-datos" [class]="tituloPaso">
+              <span [class]="numeroPaso">2</span> Tus datos
+            </h2>
+            <p class="mb-3 text-(length:--texto-sm) text-muted">
+              Compras como invitado. Usamos tu nombre para entregarte el pedido y el correo para
+              contactarte si algo pasa con él.
+            </p>
+            <div class="grid gap-4">
+              <label class="campo">
+                Nombre
+                <input
+                  type="text"
+                  name="nombreInvitado"
+                  [(ngModel)]="nombreInvitado"
+                  required
+                  maxlength="100"
+                  autocomplete="name"
+                />
+              </label>
+              <label class="campo">
+                Correo electrónico
+                <input
+                  type="email"
+                  name="emailInvitado"
+                  [(ngModel)]="emailInvitado"
+                  required
+                  maxlength="150"
+                  autocomplete="email"
+                />
+              </label>
+              <label class="campo">
+                Teléfono (opcional)
+                <input
+                  type="tel"
+                  name="telefonoInvitado"
+                  [(ngModel)]="telefonoInvitado"
+                  inputmode="numeric"
+                  maxlength="10"
+                  placeholder="10 dígitos"
+                  autocomplete="tel"
+                />
+              </label>
+            </div>
+          </section>
+        }
+
         <section class="paso" aria-labelledby="paso-pago">
-          <h2 id="paso-pago" [class]="tituloPaso"><span [class]="numeroPaso">2</span> Pago</h2>
+          <h2 id="paso-pago" [class]="tituloPaso">
+            <span [class]="numeroPaso">{{ auth.esCliente() ? 2 : 3 }}</span> Pago
+          </h2>
           <fieldset class="min-w-0">
             <legend class="mb-2 text-(length:--texto-sm) font-semibold text-muted">
               Método de pago
